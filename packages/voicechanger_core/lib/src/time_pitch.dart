@@ -71,21 +71,35 @@ int _bestStart(AudioClip clip, int target, int nominal, int hop, int search) {
   final centre = math.min(nominal, last);
   var best = centre;
   var bestScore = double.negativeInfinity;
+  // Every channel counts and all share the result, keeping stereo phase.
+  // The samples are read directly: this loop dominates rendering.
+  final samples = clip.samples;
+  final length = hop * clip.channels;
+  final from = target * clip.channels;
+  // Past the end of the clip the target is silence and adds nothing.
+  final shared = math.max(0, math.min(length, samples.length - from));
+  // Running sum of squares, so each candidate's energy is one subtraction.
+  final low = math.max(0, centre - search);
+  final high = math.min(last, centre + search);
+  if (high < low) return best;
+  final base = low * clip.channels;
+  final squares = Float64List((high - low) * clip.channels + length + 1);
+  for (var i = 0; i < squares.length - 1; i++) {
+    final v = samples[base + i];
+    squares[i + 1] = squares[i] + v * v;
+  }
   // Nearest first, so that ties stay on time.
   for (var distance = 0; distance <= search; distance++) {
-    for (final start in [centre - distance, centre + distance]) {
-      if (start < 0 || start > last) continue;
+    for (var side = 0; side < 2; side++) {
+      final start = side == 0 ? centre - distance : centre + distance;
+      if (start < low || start > high) continue;
+      final offset = start * clip.channels;
       var dot = 0.0;
-      var energy = 0.0;
-      // Every channel counts and all share the result, keeping stereo phase.
-      for (var i = 0; i < hop; i++) {
-        for (var c = 0; c < clip.channels; c++) {
-          final v = clip.at(start + i, c);
-          dot += v * clip.at(target + i, c);
-          energy += v * v;
-        }
+      for (var i = 0; i < shared; i++) {
+        dot += samples[offset + i] * samples[from + i];
       }
-      final score = energy > 0 ? dot / math.sqrt(energy) : 0.0;
+      final energy = squares[offset - base + length] - squares[offset - base];
+      final score = energy > 1e-12 ? dot / math.sqrt(energy) : 0.0;
       if (score > bestScore + 1e-9) {
         bestScore = score;
         best = start;
