@@ -165,7 +165,12 @@ class _WaveformPainter extends CustomPainter {
     }
   }
 
-  // The live recording adds to the same list, so always repaint.
+  // Callers hand over a new list when the levels change.
   @override
-  bool shouldRepaint(_WaveformPainter old) => true;
+  bool shouldRepaint(_WaveformPainter old) =>
+      !identical(old.peaks, peaks) ||
+      old.start != start ||
+      old.end != end ||
+      old.on != on ||
+      old.off != off;
 }

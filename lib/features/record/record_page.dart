@@ -29,6 +29,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   static const _bars = 60;
 
   final _levels = <Peak>[];
+
+  /// Ticks with every chunk, so only the clock and the waveform rebuild.
+  final _meter = ValueNotifier(0);
   VoiceRecorder? _recorder;
   StreamSubscription<Uint8List>? _data;
   StreamSubscription<bool>? _state;
@@ -48,6 +51,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     // The PCM file stays and is recovered at the next start.
     _file?.closeSync();
     _file = null;
+    _meter.dispose();
     super.dispose();
   }
 
@@ -106,7 +110,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     _levels.add((min: -peak / 32768, max: peak / 32768));
     if (_levels.length > _bars) _levels.removeAt(0);
-    if (mounted) setState(() {});
+    if (mounted) _meter.value = _bytes;
     if (_bytes >= maxRecordBytes) _stop();
   }
 
@@ -218,7 +222,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final elapsed = Duration(milliseconds: _bytes * 500 ~/ recordSampleRate);
     final status = !_recording
         ? context.t('Tap to record, up to 5 minutes', '눌러서 녹음 · 최대 5분')
         : _paused
@@ -232,9 +235,23 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              HeroNumber(formatDuration(elapsed), caption: status),
-              const SizedBox(height: SlGap.m),
-              WaveformPanel(List.of(_levels)),
+              ValueListenableBuilder(
+                valueListenable: _meter,
+                builder: (context, _, _) => Column(
+                  children: [
+                    HeroNumber(
+                      formatDuration(
+                        Duration(
+                          milliseconds: _bytes * 500 ~/ recordSampleRate,
+                        ),
+                      ),
+                      caption: status,
+                    ),
+                    const SizedBox(height: SlGap.m),
+                    WaveformPanel(List.of(_levels)),
+                  ],
+                ),
+              ),
               const SizedBox(height: SlGap.l),
               ActionDot(
                 key: const Key('record'),
