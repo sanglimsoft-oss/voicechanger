@@ -54,6 +54,9 @@ class Recording {
 /// Only file names are stored, because iOS moves the app folder on updates.
 class LibraryStore {
   LibraryStore(this.root) {
+    // Rendered previews only live for one run.
+    final cache = Directory('${root.path}/cache');
+    if (cache.existsSync()) cache.deleteSync(recursive: true);
     for (final dir in ['recordings', 'exports', 'cache']) {
       Directory('${root.path}/$dir').createSync(recursive: true);
     }
@@ -73,35 +76,56 @@ class LibraryStore {
     return '$_lastId';
   }
 
-  /// Newest first. Entries whose file is gone are skipped.
+  /// Newest first. Entries whose file is gone are skipped. A damaged index is
+  /// kept aside as `library.json.broken` rather than overwritten.
   List<Recording> load() {
     if (!_index.existsSync()) return [];
+    final List<Object?> json;
     try {
-      final json = jsonDecode(_index.readAsStringSync()) as List;
-      return [
-        for (final item in json.cast<Map<String, Object?>>())
-          if (File(recordingPath(item['file']! as String)).existsSync())
-            Recording(
-              id: item['id']! as String,
-              name: item['name']! as String,
-              path: recordingPath(item['file']! as String),
-              duration: Duration(milliseconds: item['ms']! as int),
-              createdAt: DateTime.parse(item['createdAt']! as String),
-              exports: [
-                for (final e in (item['exports']! as List).cast<Map>())
-                  if (File(exportPath(e['file'] as String)).existsSync())
-                    Export(
-                      path: exportPath(e['file'] as String),
-                      effect: e['effect'] as String,
-                      createdAt: DateTime.parse(e['createdAt'] as String),
-                    ),
-              ],
-            ),
-      ];
+      json = jsonDecode(_index.readAsStringSync()) as List<Object?>;
     } on Object {
-      // Keep the unreadable index for recovery rather than overwriting it.
       _index.renameSync('${_index.path}.broken');
       return [];
+    }
+    final recordings = <Recording>[];
+    var damaged = false;
+    for (final item in json) {
+      try {
+        final recording = _read(item! as Map<String, Object?>);
+        if (recording != null) recordings.add(recording);
+      } on Object {
+        damaged = true;
+      }
+    }
+    if (damaged) _index.copySync('${_index.path}.broken');
+    return recordings;
+  }
+
+  Recording? _read(Map<String, Object?> item) {
+    final path = recordingPath(item['file']! as String);
+    if (!File(path).existsSync()) return null;
+    return Recording(
+      id: item['id']! as String,
+      name: item['name']! as String,
+      path: path,
+      duration: Duration(milliseconds: item['ms']! as int),
+      createdAt: DateTime.parse(item['createdAt']! as String),
+      exports: [
+        for (final e in (item['exports']! as List).cast<Map>())
+          if (File(exportPath(e['file'] as String)).existsSync())
+            Export(
+              path: exportPath(e['file'] as String),
+              effect: e['effect'] as String,
+              createdAt: DateTime.parse(e['createdAt'] as String),
+            ),
+      ],
+    );
+  }
+
+  /// Deletes the previews rendered from one recording.
+  void clearCache(String id) {
+    for (final f in Directory('${root.path}/cache').listSync()) {
+      if (f.uri.pathSegments.last.startsWith('${id}_')) f.deleteSync();
     }
   }
 

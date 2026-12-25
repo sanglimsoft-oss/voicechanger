@@ -85,6 +85,9 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
   });
 
   Future<void> _save(Recording recording) => _run(() async {
+    // Read before waiting: the result is kept even if the page is closed.
+    final library = ref.read(libraryProvider.notifier);
+    final codec = ref.read(codecProvider);
     await _playing.stop();
     final wav = await _render(recording);
     if (!mounted) return;
@@ -94,9 +97,9 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
       effect: _preset,
       createdAt: DateTime.now(),
     );
-    await ref.read(codecProvider).encodeM4a(wav, export.path);
+    await codec.encodeM4a(wav, export.path);
+    library.addExport(recording.id, export);
     if (!mounted) return;
-    ref.read(libraryProvider.notifier).addExport(recording.id, export);
     showExportActions(context, ref, recording, export);
   });
 

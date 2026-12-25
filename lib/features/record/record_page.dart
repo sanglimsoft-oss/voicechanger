@@ -15,7 +15,10 @@ import '../common.dart';
 import '../effects/effects_page.dart';
 
 class RecordPage extends ConsumerStatefulWidget {
-  const RecordPage({super.key});
+  const RecordPage({super.key, this.onRecording});
+
+  /// Told when a recording starts and ends.
+  final ValueChanged<bool>? onRecording;
 
   @override
   ConsumerState<RecordPage> createState() => _RecordPageState();
@@ -43,6 +46,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (_recording) _recorder?.stop();
     // The PCM file stays and is recovered at the next start.
     _file?.closeSync();
+    _file = null;
     super.dispose();
   }
 
@@ -76,6 +80,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         _paused = false;
         _denied = false;
       });
+      widget.onRecording?.call(true);
     } on Object {
       if (mounted) {
         showMessage(
@@ -110,18 +115,27 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       _recording = false;
       _busy = true;
     });
+    widget.onRecording?.call(false);
     final name = _newName(context.t('Recording', '녹음'));
     try {
       await _recorder?.stop();
     } on Object {
       // What reached the file is still kept.
     }
-    await _data?.cancel();
-    await _state?.cancel();
+    // Not awaited: cancelling takes effect at once.
+    unawaited(_data?.cancel());
+    unawaited(_state?.cancel());
     _file?.closeSync();
     _file = null;
     if (!mounted) return;
-    final done = ref.read(storeProvider).finishPcm(_pcmPath!);
+    ({String path, Duration duration})? done;
+    var failed = false;
+    try {
+      done = ref.read(storeProvider).finishPcm(_pcmPath!);
+    } on Object {
+      // The PCM file stays and is recovered at the next start.
+      failed = true;
+    }
     setState(() {
       _busy = false;
       _bytes = 0;
@@ -130,7 +144,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (done == null) {
       showMessage(
         context,
-        context.t('Too short to save.', '너무 짧아 저장하지 않았습니다.'),
+        failed
+            ? context.t('Could not save the recording.', '녹음을 저장하지 못했습니다.')
+            : context.t('Too short to save.', '너무 짧아 저장하지 않았습니다.'),
       );
       return;
     }

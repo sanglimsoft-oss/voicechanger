@@ -18,6 +18,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   var _tab = 0;
+  var _recording = false;
 
   @override
   void initState() {
@@ -54,11 +55,22 @@ class _HomePageState extends ConsumerState<HomePage> {
       // Both stay built, so switching tabs does not end a recording.
       body: IndexedStack(
         index: _tab,
-        children: const [RecordPage(), LibraryPage()],
+        children: [
+          RecordPage(onRecording: (value) => _recording = value),
+          const LibraryPage(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) {
+          // Playing anything would cut off the microphone.
+          if (_recording && i != 0) {
+            showMessage(
+              context,
+              context.t('Stop recording first.', '먼저 녹음을 정지하세요.'),
+            );
+            return;
+          }
           ref.read(playingProvider.notifier).stop();
           setState(() => _tab = i);
         },

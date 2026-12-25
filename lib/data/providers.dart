@@ -62,6 +62,7 @@ class Library extends Notifier<List<Recording>> {
         _delete(path);
       }
     }
+    _store.clearCache(id);
     _set(state.where((r) => r.id != id).toList());
   }
 

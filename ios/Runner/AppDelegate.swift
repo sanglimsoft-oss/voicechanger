@@ -41,7 +41,8 @@ enum AudioCodec {
           case "decode":
             answer = try decode(source, target, args["maxSeconds"] as? Int ?? 300)
           case "encode":
-            try encode(source, target)
+            // The m4a is finished when the file object is released.
+            try autoreleasepool { try encode(source, target) }
             answer = nil
           default:
             answer = FlutterMethodNotImplemented

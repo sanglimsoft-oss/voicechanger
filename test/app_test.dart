@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voicechanger/data/library.dart';
 
 import 'fakes.dart';
 
@@ -74,6 +75,41 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(store.load(), isEmpty);
+  });
+
+  testWidgets('the library is closed while recording', (tester) async {
+    await pumpApp(tester, tempStore());
+    await tester.tap(find.byKey(const Key('record')));
+    await tester.pump();
+    await tester.tap(find.text('My recordings'));
+    await tester.pump();
+    expect(find.text('Stop recording first.'), findsOneWidget);
+    expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
+  });
+
+  test('a damaged entry is skipped and the index is kept', () {
+    final store = tempStore();
+    seed(store, 'Good');
+    final index = File('${store.root.path}/library.json');
+    final good = index.readAsStringSync();
+    index.writeAsStringSync('[{"id":1},null,${good.substring(1)}');
+    expect(store.load().single.name, 'Good');
+    expect(File('${index.path}.broken').existsSync(), isTrue);
+
+    index.writeAsStringSync('{not json');
+    expect(store.load(), isEmpty);
+    expect(File('${index.path}.broken').readAsStringSync(), '{not json');
+  });
+
+  test('previews do not outlive their recording or the run', () {
+    final store = tempStore();
+    final mine = File(store.cachePath('a_robot.wav'))..writeAsStringSync('');
+    final other = File(store.cachePath('b_robot.wav'))..writeAsStringSync('');
+    store.clearCache('a');
+    expect(mine.existsSync(), isFalse);
+    expect(other.existsSync(), isTrue);
+    LibraryStore(store.root);
+    expect(other.existsSync(), isFalse);
   });
 
   test('keeps a recording cut off by the app closing', () {

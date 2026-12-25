@@ -55,27 +55,31 @@ class _TrimPageState extends ConsumerState<TrimPage> {
       _at(_range.end - _range.start) >= const Duration(milliseconds: 300);
 
   Future<void> _apply({required bool save}) async {
+    final suffix = context.t('(trimmed)', '(자름)');
     setState(() => _busy = true);
     try {
+      final library = ref.read(libraryProvider.notifier);
       await _playing.stop();
       if (!mounted) return;
       final store = ref.read(storeProvider);
+      // A new name each time: the player keeps what it loaded from a path.
       final path = save
           ? store.recordingPath('${store.newId()}.wav')
-          : store.cachePath('trim.wav');
+          : store.cachePath('${widget.recording.id}_trim_${store.newId()}.wav');
       final result = await ref
           .read(processorProvider)
           .cut(widget.recording.path, _range.start, _range.end, path);
-      if (!mounted) return;
       if (!save) {
-        await _playing.play(path);
+        if (mounted) await _playing.play(path);
         return;
       }
-      final suffix = context.t('(trimmed)', '(자름)');
-      final added = ref
-          .read(libraryProvider.notifier)
-          .add('${widget.recording.name} $suffix', path, result.duration);
-      Navigator.pop(context, added.id);
+      // Kept even if the page was closed while cutting.
+      final added = library.add(
+        '${widget.recording.name} $suffix',
+        path,
+        result.duration,
+      );
+      if (mounted) Navigator.pop(context, added.id);
     } on Object {
       if (mounted) {
         showMessage(
