@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,12 @@ import 'package:voicechanger/data/providers.dart';
 import 'package:voicechanger_core/voicechanger_core.dart';
 
 /// One second of a quiet square wave as raw PCM.
+/// Levels that rise and fall like speech.
+Peak _syllable(int i) {
+  final level = 0.08 + 0.7 * (math.sin(i * 0.31) * math.sin(i * 0.083)).abs();
+  return (min: -level, max: level);
+}
+
 Uint8List secondOfPcm() {
   final data = ByteData(recordSampleRate * 2);
   for (var i = 0; i < recordSampleRate; i++) {
@@ -69,7 +76,7 @@ class FakeProcessor extends AudioProcessor {
 
   @override
   Future<List<Peak>> peaks(String input, int buckets) async => [
-    for (var i = 0; i < buckets; i++) (min: -0.5, max: 0.5),
+    for (var i = 0; i < buckets; i++) _syllable(i),
   ];
 
   @override

@@ -4,6 +4,10 @@ Open-source voice changer and recorder by SanglimSoft for iOS and Android. í•œêµ
 
 No ads, no account, no network. Audio is processed only on the device.
 
+| Record | Effects | Recordings |
+|---|---|---|
+| <img src="docs/home.png" width="240" alt="Record button"> | <img src="docs/effects.png" width="240" alt="Voice effects for a recording"> | <img src="docs/recordings.png" width="240" alt="List of recordings"> |
+
 ## Features
 
 - Record up to 5 minutes, or import an audio file (the first 5 minutes)
