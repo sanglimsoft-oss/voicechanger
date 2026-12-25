@@ -62,14 +62,17 @@ class FakePlayer implements VoicePlayer {
 /// Copies instead of processing; isolates do not run under fake time.
 class FakeProcessor extends AudioProcessor {
   final chains = <EffectChain>[];
+  final boosts = <bool>[];
 
   @override
   Future<Rendered> render(
     String input,
     EffectChain chain,
-    String output,
-  ) async {
+    String output, {
+    bool boost = false,
+  }) async {
     chains.add(chain);
+    boosts.add(boost);
     File(input).copySync(output);
     return (duration: const Duration(seconds: 1));
   }
@@ -124,6 +127,7 @@ Future<void> pumpApp(
   LibraryStore store, {
   FakeRecorder? recorder,
   FakePlayer? player,
+  FakeProcessor? processor,
   Locale? locale,
 }) async {
   if (locale != null) {
@@ -136,7 +140,7 @@ Future<void> pumpApp(
         storeProvider.overrideWithValue(store),
         recorderProvider.overrideWithValue(recorder ?? FakeRecorder()),
         playerProvider.overrideWithValue(player ?? FakePlayer()),
-        processorProvider.overrideWithValue(FakeProcessor()),
+        processorProvider.overrideWithValue(processor ?? FakeProcessor()),
         codecProvider.overrideWithValue(FakeCodec()),
       ],
       child: const App(),

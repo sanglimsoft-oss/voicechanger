@@ -44,6 +44,7 @@ class EffectsPage extends ConsumerStatefulWidget {
 class _EffectsPageState extends ConsumerState<EffectsPage> {
   var _preset = 'original';
   var _controls = VoiceControls();
+  var _boost = false;
   var _busy = false;
   var _peaks = <Peak>[];
   late final Playing _playing = ref.read(playingProvider.notifier);
@@ -85,14 +86,18 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
   /// both come from it, so they sound the same.
   Future<String> _render(Recording recording) async {
     final chain = _chain;
-    if (chain.steps.isEmpty) return recording.path;
+    final boost = _boost;
+    if (chain.steps.isEmpty && !boost) return recording.path;
     final store = ref.read(storeProvider);
     final c = _controls;
     final path = store.cachePath(
-      '${recording.id}_${_preset}_${c.semitones}_${c.speed}_${c.reverb}.wav',
+      '${recording.id}_${_preset}_${c.semitones}_${c.speed}_${c.reverb}'
+      '${boost ? '_boost' : ''}.wav',
     );
     if (!File(path).existsSync()) {
-      await ref.read(processorProvider).render(recording.path, chain, path);
+      await ref
+          .read(processorProvider)
+          .render(recording.path, chain, path, boost: boost);
     }
     return path;
   }
@@ -272,6 +277,24 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
                     10,
                     (v) => _controls.copyWith(reverb: (v * 10).round() / 10),
                   ),
+                  SwitchListTile(
+                    key: const Key('boost'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.t('Boost volume', '음량 키우기')),
+                    subtitle: Text(
+                      context.t(
+                        'Makes quiet recordings louder',
+                        '작게 녹음된 소리를 키웁니다',
+                      ),
+                    ),
+                    value: _boost,
+                    onChanged: _busy
+                        ? null
+                        : (v) {
+                            _playing.stop();
+                            setState(() => _boost = v);
+                          },
+                  ),
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: TextButton(
@@ -279,7 +302,10 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
                           ? null
                           : () {
                               _playing.stop();
-                              setState(() => _controls = VoiceControls());
+                              setState(() {
+                                _controls = VoiceControls();
+                                _boost = false;
+                              });
                             },
                       child: Text(context.t('Reset', '초기화')),
                     ),

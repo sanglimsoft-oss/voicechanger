@@ -10,11 +10,18 @@ class AudioProcessor {
   const AudioProcessor();
 
   /// Applies [chain] to the WAV at [input] and writes a WAV to [output].
-  Future<Rendered> render(String input, EffectChain chain, String output) {
+  /// With [boost] the result is then raised to full volume.
+  Future<Rendered> render(
+    String input,
+    EffectChain chain,
+    String output, {
+    bool boost = false,
+  }) {
     final json = chain.toJson();
     return Isolate.run(() {
-      final clip = EffectChain.fromJson(json)
+      var clip = EffectChain.fromJson(json)
           .apply(decodeWav(File(input).readAsBytesSync()));
+      if (boost) clip = normalize(clip);
       _write(output, clip);
       return (duration: clip.duration);
     });
