@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:voicechanger_core/voicechanger_core.dart';
+
+import '../../core/l10n.dart';
+import '../../data/library.dart';
+import '../../data/providers.dart';
+import '../common.dart';
+
+/// Cuts the start and end. The result is a new recording; the original stays.
+/// Pops with the new recording's id.
+class TrimPage extends ConsumerStatefulWidget {
+  const TrimPage({super.key, required this.recording});
+
+  final Recording recording;
+
+  @override
+  ConsumerState<TrimPage> createState() => _TrimPageState();
+}
+
+class _TrimPageState extends ConsumerState<TrimPage> {
+  var _range = const RangeValues(0, 1);
+  var _peaks = <Peak>[];
+  var _busy = false;
+  late final Playing _playing = ref.read(playingProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _playing;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    final playing = _playing;
+    Future(playing.stop);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final peaks = await ref
+          .read(processorProvider)
+          .peaks(widget.recording.path, 80);
+      if (mounted) setState(() => _peaks = peaks);
+    } on Object {
+      // The sliders still work without a waveform.
+    }
+  }
+
+  Duration _at(double fraction) => widget.recording.duration * fraction;
+
+  bool get _longEnough =>
+      _at(_range.end - _range.start) >= const Duration(milliseconds: 300);
+
+  Future<void> _apply({required bool save}) async {
+    setState(() => _busy = true);
+    try {
+      await _playing.stop();
+      if (!mounted) return;
+      final store = ref.read(storeProvider);
+      final path = save
+          ? store.recordingPath('${store.newId()}.wav')
+          : store.cachePath('trim.wav');
+      final result = await ref
+          .read(processorProvider)
+          .cut(widget.recording.path, _range.start, _range.end, path);
+      if (!mounted) return;
+      if (!save) {
+        await _playing.play(path);
+        return;
+      }
+      final suffix = context.t('(trimmed)', '(자름)');
+      final added = ref
+          .read(libraryProvider.notifier)
+          .add('${widget.recording.name} $suffix', path, result.duration);
+      Navigator.pop(context, added.id);
+    } on Object {
+      if (mounted) {
+        showMessage(
+          context,
+          context.t('Could not process the audio.', '소리를 처리하지 못했습니다.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = !_busy && _longEnough;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('Trim', '잘라내기'))),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            SizedBox(
+              height: 96,
+              child: Waveform(_peaks, start: _range.start, end: _range.end),
+            ),
+            RangeSlider(
+              values: _range,
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      _playing.stop();
+                      setState(() => _range = v);
+                    },
+            ),
+            Text(
+              '${formatDuration(_at(_range.start))} – '
+              '${formatDuration(_at(_range.end))}',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            FilledButton.tonalIcon(
+              onPressed: enabled ? () => _apply(save: false) : null,
+              icon: const Icon(Icons.play_arrow),
+              label: Text(context.t('Play selection', '선택 구간 재생')),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: enabled ? () => _apply(save: true) : null,
+              child: Text(context.t('Save as new recording', '새 녹음으로 저장')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
