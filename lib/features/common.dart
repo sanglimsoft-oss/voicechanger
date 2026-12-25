@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 import 'package:voicechanger_core/voicechanger_core.dart';
 
 import '../core/l10n.dart';
@@ -85,6 +86,27 @@ Future<void> showExportActions(
             ),
           ],
         ),
+      ),
+    ),
+  );
+}
+
+/// A [Waveform] on its own panel.
+class WaveformPanel extends StatelessWidget {
+  const WaveformPanel(this.peaks, {super.key, this.start = 0, this.end = 1});
+
+  final List<Peak> peaks;
+  final double start;
+  final double end;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(SlGap.s),
+      child: SizedBox(
+        height: 80,
+        width: double.infinity,
+        child: Waveform(peaks, start: start, end: end),
       ),
     ),
   );

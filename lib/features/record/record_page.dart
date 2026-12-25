@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 import 'package:voicechanger_core/voicechanger_core.dart';
 
 import '../../audio/devices.dart';
@@ -225,37 +226,26 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         : context.t('Recording', '녹음 중');
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(SlGap.l),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight - 48),
+          constraints: BoxConstraints(minHeight: box.maxHeight - SlGap.l * 2),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                formatDuration(elapsed),
-                style: theme.textTheme.displayMedium,
+              HeroNumber(formatDuration(elapsed), caption: status),
+              const SizedBox(height: SlGap.m),
+              WaveformPanel(List.of(_levels)),
+              const SizedBox(height: SlGap.l),
+              ActionDot(
+                key: const Key('record'),
+                size: 96,
+                icon: _recording ? Icons.stop : Icons.mic,
+                tooltip: _recording
+                    ? context.t('Stop', '정지')
+                    : context.t('Record', '녹음'),
+                onPressed: _busy ? null : (_recording ? _stop : _start),
               ),
-              Text(status, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 96,
-                width: double.infinity,
-                child: Waveform(_levels),
-              ),
-              const SizedBox(height: 24),
-              SizedBox.square(
-                dimension: 96,
-                child: IconButton.filled(
-                  key: const Key('record'),
-                  iconSize: 44,
-                  tooltip: _recording
-                      ? context.t('Stop', '정지')
-                      : context.t('Record', '녹음'),
-                  onPressed: _busy ? null : (_recording ? _stop : _start),
-                  icon: Icon(_recording ? Icons.stop : Icons.mic),
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: SlGap.m),
               if (_recording && _paused)
                 FilledButton.tonal(
                   onPressed: () => _recorder?.resume(),
@@ -268,7 +258,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   label: Text(context.t('Import audio file', '음성 파일 가져오기')),
                 ),
               if (_denied) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: SlGap.m),
                 Text(
                   context.t(
                     'Microphone access is off. Allow it in system settings, '
@@ -280,7 +270,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: SlGap.l),
               Text(
                 context.t(
                   'Recordings stay on this device. For fun only — do not use '

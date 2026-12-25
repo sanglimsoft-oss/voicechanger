@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 import 'package:voicechanger_core/voicechanger_core.dart';
 
 import '../../core/l10n.dart';
@@ -102,12 +103,11 @@ class _TrimPageState extends ConsumerState<TrimPage> {
       appBar: AppBar(title: Text(context.t('Trim', '잘라내기'))),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(SlGap.m),
           children: [
-            SizedBox(
-              height: 96,
-              child: Waveform(_peaks, start: _range.start, end: _range.end),
-            ),
+            HeroNumber(formatDuration(_at(_range.end - _range.start))),
+            const SizedBox(height: SlGap.m),
+            WaveformPanel(_peaks, start: _range.start, end: _range.end),
             RangeSlider(
               values: _range,
               onChanged: _busy
@@ -122,13 +122,13 @@ class _TrimPageState extends ConsumerState<TrimPage> {
               '${formatDuration(_at(_range.end))}',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: SlGap.l),
             FilledButton.tonalIcon(
               onPressed: enabled ? () => _apply(save: false) : null,
               icon: const Icon(Icons.play_arrow),
               label: Text(context.t('Play selection', '선택 구간 재생')),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: SlGap.s),
             FilledButton(
               onPressed: enabled ? () => _apply(save: true) : null,
               child: Text(context.t('Save as new recording', '새 녹음으로 저장')),

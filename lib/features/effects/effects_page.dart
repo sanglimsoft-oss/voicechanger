@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 import 'package:voicechanger_core/voicechanger_core.dart';
 
 import '../../core/l10n.dart';
@@ -10,6 +11,25 @@ import '../../data/library.dart';
 import '../../data/providers.dart';
 import '../common.dart';
 import 'trim_page.dart';
+
+const _effectIcons = <String, IconData>{
+  'original': Icons.graphic_eq,
+  'higher': Icons.arrow_upward,
+  'lower': Icons.arrow_downward,
+  'tiny': Icons.compress,
+  'giant': Icons.expand,
+  'robot': Icons.smart_toy_outlined,
+  'echo': Icons.repeat,
+  'cave': Icons.landscape_outlined,
+  'telephone': Icons.call_outlined,
+  'radio': Icons.radio_outlined,
+  'megaphone': Icons.campaign_outlined,
+  'fast': Icons.fast_forward,
+  'slow': Icons.slow_motion_video,
+  'reverse': Icons.fast_rewind,
+  'choir': Icons.groups_outlined,
+  'alien': Icons.blur_on,
+};
 
 /// Picks an effect, adjusts it, listens and saves.
 class EffectsPage extends ConsumerStatefulWidget {
@@ -25,12 +45,26 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
   var _preset = 'original';
   var _controls = VoiceControls();
   var _busy = false;
+  var _peaks = <Peak>[];
   late final Playing _playing = ref.read(playingProvider.notifier);
 
   @override
   void initState() {
     super.initState();
     _playing; // Read now; ref cannot be used in dispose.
+    _loadPeaks();
+  }
+
+  Future<void> _loadPeaks() async {
+    try {
+      final recording = ref
+          .read(libraryProvider)
+          .firstWhere((r) => r.id == widget.recordingId);
+      final peaks = await ref.read(processorProvider).peaks(recording.path, 60);
+      if (mounted) setState(() => _peaks = peaks);
+    } on Object {
+      // The effects work without a waveform.
+    }
   }
 
   @override
@@ -140,39 +174,72 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
           ),
         ],
       ),
+      bottomNavigationBar: ActionDock(
+        action: ActionDot(
+          key: const Key('play'),
+          icon: playing ? Icons.stop : Icons.play_arrow,
+          tooltip: playing ? context.t('Stop', '정지') : context.t('Play', '재생'),
+          onPressed: _busy
+              ? null
+              : playing
+              ? _playing.stop
+              : () => _play(recording),
+        ),
+        title: effectName(context, _preset),
+        caption: context.t('The original stays', '원본은 그대로 둠'),
+        trailing: FilledButton(
+          key: const Key('save'),
+          onPressed: _busy ? null : () => _save(recording),
+          child: Text(context.t('Save', '저장')),
+        ),
+      ),
       body: SafeArea(
         child: Column(
           children: [
             SizedBox(
-              height: 4,
+              height: SlGap.xs,
               child: _busy ? const LinearProgressIndicator() : null,
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(SlGap.m),
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+                  WaveformPanel(_peaks),
+                  const SizedBox(height: SlGap.s),
+                  HeroNumber(formatDuration(recording.duration)),
+                  const SizedBox(height: SlGap.m),
+                  GridView(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: MediaQuery.textScalerOf(context)
+                          .scale(130),
+                      mainAxisExtent:
+                          60 + MediaQuery.textScalerOf(context).scale(28),
+                      mainAxisSpacing: SlGap.s,
+                      crossAxisSpacing: SlGap.s,
+                    ),
                     children: [
                       for (final id in [
                         'original',
                         ...effectPresets.map((p) => p.id),
                       ])
-                        ChoiceChip(
+                        SlTile(
                           key: Key('effect-$id'),
-                          label: Text(effectName(context, id)),
+                          label: effectName(context, id),
+                          icon: _effectIcons[id] ?? Icons.tune,
                           selected: id == _preset,
-                          onSelected: _busy
+                          onTap: _busy
                               ? null
-                              : (_) {
+                              : () {
                                   setState(() => _preset = id);
                                   _play(recording);
                                 },
                         ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: SlGap.m),
                   Text(
                     context.t('Fine tune', '직접 조절'),
                     style: Theme.of(context).textTheme.titleMedium,
@@ -220,38 +287,6 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      key: const Key('play'),
-                      onPressed: _busy
-                          ? null
-                          : playing
-                          ? _playing.stop
-                          : () => _play(recording),
-                      icon: Icon(playing ? Icons.stop : Icons.play_arrow),
-                      label: Text(
-                        playing
-                            ? context.t('Stop', '정지')
-                            : context.t('Play', '재생'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      key: const Key('save'),
-                      onPressed: _busy ? null : () => _save(recording),
-                      icon: const Icon(Icons.save_outlined),
-                      label: Text(context.t('Save', '저장')),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
@@ -270,7 +305,7 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.only(top: SlGap.s),
         child: Text('$label  $shown'),
       ),
       Slider(

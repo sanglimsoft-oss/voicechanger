@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import '../../core/l10n.dart';
 import '../../data/library.dart';
@@ -17,7 +18,7 @@ class LibraryPage extends ConsumerWidget {
     if (recordings.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(SlGap.l),
           child: Text(
             context.t(
               'No recordings yet. Record or import one first.',
@@ -28,9 +29,11 @@ class LibraryPage extends ConsumerWidget {
         ),
       );
     }
-    return ListView.builder(
+    return ListView.separated(
+      padding: const EdgeInsets.all(SlGap.m),
       itemCount: recordings.length,
-      itemBuilder: (context, i) => _RecordingTile(recordings[i]),
+      separatorBuilder: (_, _) => const SizedBox(height: SlGap.s),
+      itemBuilder: (context, i) => Card(child: _RecordingTile(recordings[i])),
     );
   }
 }
@@ -100,7 +103,7 @@ class _RecordingTile extends ConsumerWidget {
         ),
         for (final export in recording.exports)
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 32),
+            padding: const EdgeInsetsDirectional.only(start: SlGap.xl),
             child: ListTile(
               dense: true,
               leading: playButton(export.path),
@@ -117,7 +120,6 @@ class _RecordingTile extends ConsumerWidget {
               ),
             ),
           ),
-        const Divider(height: 1),
       ],
     );
   }
