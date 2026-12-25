@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -35,7 +36,8 @@ class _EffectsPageState extends ConsumerState<EffectsPage> {
   @override
   void dispose() {
     final playing = _playing;
-    Future(playing.stop);
+    // Providers must not change while the tree is being torn down.
+    scheduleMicrotask(playing.stop);
     super.dispose();
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:voicechanger_core/voicechanger_core.dart';
@@ -34,7 +36,8 @@ class _TrimPageState extends ConsumerState<TrimPage> {
   @override
   void dispose() {
     final playing = _playing;
-    Future(playing.stop);
+    // Providers must not change while the tree is being torn down.
+    scheduleMicrotask(playing.stop);
     super.dispose();
   }
 

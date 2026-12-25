@@ -111,7 +111,8 @@ class Playing extends Notifier<String?> {
   }
 
   Future<void> stop() async {
-    if (state == null) return;
+    // A page closing with the app can call this after the container is gone.
+    if (!ref.mounted || state == null) return;
     state = null;
     await ref.read(playerProvider).stop();
   }
